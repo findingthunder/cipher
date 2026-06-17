@@ -111,6 +111,12 @@
     }
     </style>
     <script>
+        function splitGraphemes(str) {
+    return [...new Intl.Segmenter(
+        undefined,
+        { granularity: "grapheme" }
+    ).segment(str)].map(x => x.segment);
+        }
         function copyText() {
             var tempInput = document.createElement("input");
             var tempkey=0;
@@ -173,90 +179,92 @@
         }
 
         function rfcEncrypt(str) {
-            // Fetch the input string and number of rails directly from the HTML elements
-            //let str = document.getElementById("input").value;
-            let rails = Number(document.getElementById("key").value);
-            // Initialize an array to hold each rail
-            rails=rails%4+2;
-            ch="key="+rails+"\tsize="+str.length;
-            console.log(ch);
-            let fence = Array.from({ length: rails }, () => []);
-            let rail = 0;
-            let direction = 'down';
-            let encryptedStr = '';
+			let rails = Number(document.getElementById("key").value);
+            rails = rails % 4 + 2;
 
-            // Iterate through each character in the string
-            for (let char of Array.from(str)) {
-                // Push the character to the appropriate rail
-                fence[rail].push(char);
-    
-                // Update the rail and direction for the next character
-                if (rail === 0) {
-                    direction = 'down';
-                }
-                else if (rail === rails - 1) {
-                    direction = 'up';
-                }
-                direction === 'down' ? rail++ : rail--;
-            }
+const chars = splitGraphemes(str);
 
-            // Flatten the fence array and join the characters into a single string
-            encryptedStr = fence.flat().join('');
+let fence = Array.from({ length: rails }, () => []);
+let rail = 0;
+let direction = 'down';
 
-            // Set the innerHTML of the "result" element with the encrypted text
-            //document.getElementById("result").innerHTML = "ENCODED TEXT: " + encryptedStr;
-            return encryptedStr;
-        }
+for (let char of chars) {
+    fence[rail].push(char);
 
-        function rfcDecrypt(cipher) {
-    let key = Number(document.getElementById("key").value);
-    key = key % 4 + 2;
-
-    // Initialize the rail matrix with empty cells
-    let rail = new Array(key).fill().map(() => new Array(cipher.length).fill('\n'));
-
-    // Fill the rail matrix with '*' at the positions where the characters from the ciphertext will be placed
-    let dirDown = false;
-    let row = 0, col = 0;
-    for (let i = 0; i < cipher.length; i++) {
-        if (row === 0) dirDown = true;
-        if (row === key - 1) dirDown = false;
-        rail[row][col] = '*';
-        dirDown ? row++ : row--;
-        col++;
+    if (rail === 0) {
+        direction = 'down';
+    }
+    else if (rail === rails - 1) {
+        direction = 'up';
     }
 
-    // Fill the rail matrix with characters from the ciphertext
-    let index = 0;
-    for (let i = 0; i < key; i++) {
-        for (let j = 0; j < cipher.length; j++) {
-            if (rail[i][j] === '*' && index < cipher.length) {
-                let codePoint = cipher.codePointAt(index);
-                rail[i][j] = String.fromCodePoint(codePoint);
-                index++;
-            }
-        }
-    }
-
-    // Reconstruct the original message from the rail matrix, handling emojis properly
-    let result = [];
-    row = 0;
-    col = 0;
-    dirDown = false;
-    for (let i = 0; i < cipher.length; i++) {
-        if (row === 0) dirDown = true;
-        if (row === key - 1) dirDown = false;
-        if (rail[row][col] !== '*') {
-            result.push(rail[row][col]);
-            col++;
-        }
-        dirDown ? row++ : row--;
-    }
-    let decodedResult = result.join('');
-
-    // Display the decoded result
-    return decodedResult;
+    direction === 'down' ? rail++ : rail--;
 }
+
+return fence.flat().join('');
+
+        }
+        function rfcDecrypt(cipher) {
+
+let key = Number(document.getElementById("key").value);
+key = key % 4 + 2;
+
+const chars = splitGraphemes(cipher);
+const len = chars.length;
+
+let rail = new Array(key)
+    .fill()
+    .map(() => new Array(len).fill('\n'));
+
+let dirDown = false;
+let row = 0;
+let col = 0;
+
+// Mark zig-zag positions
+for (let i = 0; i < len; i++) {
+
+    if (row === 0) dirDown = true;
+    if (row === key - 1) dirDown = false;
+
+    rail[row][col] = '*';
+
+    col++;
+    dirDown ? row++ : row--;
+}
+
+// Fill marked positions with cipher chars
+let index = 0;
+
+for (let i = 0; i < key; i++) {
+    for (let j = 0; j < len; j++) {
+
+        if (rail[i][j] === '*' && index < len) {
+            rail[i][j] = chars[index++];
+        }
+    }
+}
+
+// Read zig-zag path
+let result = [];
+
+row = 0;
+col = 0;
+dirDown = false;
+
+for (let i = 0; i < len; i++) {
+
+    if (row === 0) dirDown = true;
+    if (row === key - 1) dirDown = false;
+
+    result.push(rail[row][col]);
+
+    col++;
+    dirDown ? row++ : row--;
+}
+
+return result.join('');
+
+        }
         function ccDecrypt() {
             let ch, nkey, j, i, nw ="", x = 0;
             let input = document.getElementById("input").value; // Input
